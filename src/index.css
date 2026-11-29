@@ -528,12 +528,12 @@ body {
 }
 
 /* ============================================================
-   HERO — MODERN LAYOUT
+   HERO — CORRIDOR SPLIT + THREE.JS ATMOSPHERE
    ============================================================ */
 .hero {
   position: relative;
-  height: 160vh;
-  min-height: 160vh;
+  height: 260vh;
+  min-height: 260vh;
   background: var(--bg);
 }
 
@@ -546,62 +546,68 @@ body {
   background: var(--bg);
 }
 
-.hero__backdrop-name {
+/* Three.js atmosphere layer (particles, tunnel rings, post-processing) */
+.hero__atmosphere {
   position: absolute;
   inset: 0;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding-top: clamp(5rem, 10vh, 7.5rem);
   pointer-events: none;
-  text-align: center;
+}
+
+/* Corridor text container with perspective */
+.hero__corridor-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  perspective: 1200px;
+  perspective-origin: 50% 50%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
   overflow: hidden;
 }
 
+/* Giant corridor text */
 .hero__giant-name {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero__split-word {
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(3rem, 10vw, 9rem);
+  font-size: clamp(6rem, 18vw, 18rem);
   line-height: 0.85;
   letter-spacing: -0.04em;
   text-transform: uppercase;
   color: var(--fg);
-  opacity: 0.15;
-  margin: 0;
+  white-space: nowrap;
   user-select: none;
 }
 
-.hero__canvas-wrap {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
+.hero__split-word--left {
+  /* Left word styles can be overridden here */
+}
+
+.hero__split-word--right {
+  /* Right word styles can be overridden here */
 }
 
 .hero__overlay {
   position: relative;
   z-index: 3;
   height: 100%;
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 6rem 1.5rem 3rem;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
+  align-items: center;
+  padding-bottom: 2.5rem;
   pointer-events: none;
-}
-
-.hero__bottom {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.5rem;
-  flex-wrap: wrap;
-}
-
-.hero__cta-wrap {
-  pointer-events: auto;
 }
 
 .hero__scroll-hint {
@@ -831,12 +837,6 @@ body {
 /* ============================================================
    CLAUDE VERSION: SEAMLESS HERO → FLYTHROUGH PORTAL TRANSITION
    ============================================================ */
-
-/* Hero: 260vh untuk perjalanan masuk kepala robot */
-.hero {
-  height: 260vh;
-  min-height: 260vh;
-}
 
 .hero__overlay {
   justify-content: flex-end;

@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Inside the Machine — AI / ML Engineer Portfolio
 
-## Getting Started
+A cinematic, scroll-driven WebGL portfolio built with **Vite + React + TypeScript**, **Three.js (`@react-three/fiber` + `@react-three/drei`)**, **custom GLSL shaders**, **GSAP + ScrollTrigger**, **Lenis**, and **Tailwind CSS**.
 
-First, run the development server:
+## Quick Start
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:5173`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `npm run dev` — start Vite dev server
+- `npm run typecheck` — run strict TypeScript check (`tsc --noEmit`)
+- `npm run lint` — run ESLint across `src/`
+- `npm run build` — typecheck and build production bundle to `dist/`
+- `npm run preview` — preview production build locally
 
-## Learn More
+## Editing Portfolio Content
 
-To learn more about Next.js, take a look at the following resources:
+All copy, links, skills, experience, research, and projects live in a single file:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `src/content.ts`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+You can edit your name, role, bio, social links, CV path, skill groups, experience timeline, publications, and projects without touching any 3D, shader, or scroll code.
 
-## Deploy on Vercel
+## Swapping the 3D Hero Bust Model
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The hero bust is isolated in `src/components/HeroHead.tsx` and configured via `heroConfig` in `src/content.ts`:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```ts
+export const heroConfig: { source: 'procedural' | 'glb'; glbPath: string } = {
+  source: 'procedural',
+  glbPath: '/models/bust.glb',
+};
+```
+
+- **Default (`'procedural'`)**: Generates a classical bust via Signed Distance Fields + Surface Nets (`src/lib/bustSdf.ts`) with instanced curly hair, inner neural network, and custom GLSL scanner + disintegration shaders.
+- **Custom GLB (`'glb'`)**: Place your `.glb` file at `public/models/bust.glb` and change `heroConfig.source` to `'glb'`. No animation, shader, or scroll code needs to change.
+
+## Deployment (Vercel / Netlify)
+
+- **Build command**: `npm run build`
+- **Output directory**: `dist`
+
+Both Vercel and Netlify auto-detect Vite projects with these defaults.
+
+## Performance Tuning
+
+- Particle counts in `src/components/HeroHead.tsx` automatically scale by device tier (`32,000` on desktop high, `16,000` on medium/mobile, `9,000` on low).
+- `src/scenes/Flythrough.tsx` monitors frame delta and automatically steps down DPR/quality if sustained FPS drops.
+- All geometries and shader materials are disposed on unmount.
+
+## Asset & Library Credits
+
+- 3D Bust Geometry: Procedurally generated in-code via SDF Surface Nets (`src/lib/bustSdf.ts`) — no external `.glb` or paid assets.
+- Fonts: Space Grotesk & JetBrains Mono via Google Fonts.
+- Libraries: Three.js, React Three Fiber, Drei, GSAP, Lenis, Tailwind CSS.

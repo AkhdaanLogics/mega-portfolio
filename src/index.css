@@ -567,11 +567,11 @@ body {
   overflow: hidden;
 }
 
-/* Giant corridor text - stacked vertically */
+/* Giant corridor text - horizontal split */
 .hero__giant-name {
   display: flex;
-  flex-direction: column;
-  gap: 0;
+  flex-direction: row;
+  gap: 2rem;
   align-items: center;
   justify-content: center;
 }
@@ -582,9 +582,9 @@ body {
   backface-visibility: hidden;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(6rem, 18vw, 18rem);
+  font-size: clamp(5rem, 15vw, 14rem);
   line-height: 0.85;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
   text-transform: uppercase;
   color: var(--fg);
   white-space: nowrap;

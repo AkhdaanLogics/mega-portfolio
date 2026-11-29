@@ -41,8 +41,8 @@ export default function Hero() {
   }, [heroProgressRef, reduced]);
 
   const nameParts = about.name.toUpperCase().split(' ');
-  const topText = nameParts[0] || 'MUHAMMAD';
-  const bottomText = nameParts[1] || 'AKHDAAN';
+  const leftText = nameParts[0] || 'MUHAMMAD';
+  const rightText = nameParts[1] || 'AKHDAAN';
 
   return (
     <section
@@ -60,8 +60,8 @@ export default function Hero() {
         {/* Layer 2: Giant Corridor Split Text */}
         <div className="hero__corridor-wrap">
           <CorridorSplitHeading
-            topText={topText}
-            bottomText={bottomText}
+            leftText={leftText}
+            rightText={rightText}
             className="hero__giant-name"
           />
         </div>

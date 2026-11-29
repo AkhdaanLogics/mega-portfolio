@@ -6,7 +6,6 @@ import {
   Color,
   Group,
   Mesh,
-  MeshBasicMaterial,
   PerspectiveCamera,
   Points,
   ShaderMaterial,
@@ -27,6 +26,8 @@ export interface HeroHeadProps {
   glbPath?: string;
 }
 
+const easeInOutCubic = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
 function GlbBustGeometry({ glbPath, onReady }: { glbPath: string; onReady: (geo: BufferGeometry) => void }) {
   const gltf = useGLTF(glbPath);
   useEffect(() => {
@@ -41,6 +42,10 @@ function GlbBustGeometry({ glbPath, onReady }: { glbPath: string; onReady: (geo:
   return null;
 }
 
+/**
+ * Isolated, swappable Robotic AI Bust + glowing optic visor + counter-rotating
+ * gyroscopic halo rings + inner neural core + GPU particle disintegration.
+ */
 export default function HeroHead({ source = 'procedural', glbPath = '/models/bust.glb' }: HeroHeadProps) {
   const { gl, camera, size } = useThree();
   const { scannerRef, heroProgressRef, quality, reduced, palette } = useScene();
@@ -52,13 +57,10 @@ export default function HeroHead({ source = 'procedural', glbPath = '/models/bus
   const leftFinRef = useRef<Mesh>(null);
   const rightFinRef = useRef<Mesh>(null);
   const visorGlowRef = useRef<Mesh>(null);
-  const visorPortalFrameRef = useRef<Mesh>(null);
   const pulseRef = useRef<Points>(null);
 
   const lerpedCursor = useRef(new Vector2(0, 0.38));
   const lerpedReveal = useRef(0.35);
-  const smoothProg = useRef(0);
-  const lookTarget = useMemo(() => new Vector3(), []);
 
   const bustGeometry = useMemo(() => buildProceduralBustGeometry(), []);
 
@@ -82,13 +84,13 @@ export default function HeroHead({ source = 'procedural', glbPath = '/models/bus
 
   // Inner cranium neural network (nodes + edges + flowing data pulses)
   const { nodeGeo, edgeGeo, pulseGeo, pulsePairs } = useMemo(() => {
-    const nodeCount = 48;
+    const nodeCount = 40;
     const nodes: Vector3[] = [];
     for (let i = 0; i < nodeCount; i++) {
       const a = (i * 2.39996) % (Math.PI * 2);
-      const r = 0.07 + ((i * 0.37) % 1) * 0.24;
-      const y = 0.24 + ((i * 0.29) % 1) * 0.52;
-      nodes.push(new Vector3(Math.cos(a) * r, y, -0.05 + Math.sin(a) * r * 0.95));
+      const r = 0.08 + ((i * 0.37) % 1) * 0.22;
+      const y = 0.26 + ((i * 0.29) % 1) * 0.52;
+      nodes.push(new Vector3(Math.cos(a) * r, y, -0.02 + Math.sin(a) * r * 0.9));
     }
 
     const nodePositions = new Float32Array(nodeCount * 3);
@@ -104,7 +106,7 @@ export default function HeroHead({ source = 'procedural', glbPath = '/models/bus
     const pairs: [Vector3, Vector3][] = [];
     for (let i = 0; i < nodeCount; i++) {
       for (let j = i + 1; j < nodeCount; j++) {
-        if (nodes[i].distanceTo(nodes[j]) < 0.28) {
+        if (nodes[i].distanceTo(nodes[j]) < 0.27) {
           edgeVerts.push(nodes[i].x, nodes[i].y, nodes[i].z, nodes[j].x, nodes[j].y, nodes[j].z);
           pairs.push([nodes[i], nodes[j]]);
         }
@@ -140,11 +142,11 @@ export default function HeroHead({ source = 'procedural', glbPath = '/models/bus
       positions[i * 3 + 1] = py;
       positions[i * 3 + 2] = pz;
 
-      const angle = Math.atan2(py - 0.38, px) + (Math.random() - 0.5) * 0.35;
-      const radius = 1.6 + Math.random() * 3.0;
+      const angle = Math.atan2(py, px) + (Math.random() - 0.5) * 0.4;
+      const radius = 1.4 + Math.random() * 2.8;
       targets[i * 3] = Math.cos(angle) * radius;
-      targets[i * 3 + 1] = 0.38 + Math.sin(angle) * radius;
-      targets[i * 3 + 2] = 2.8 + Math.random() * 4.8;
+      targets[i * 3 + 1] = Math.sin(angle) * radius;
+      targets[i * 3 + 2] = 3.2 + Math.random() * 5.0;
 
       delays[i] = Math.min(1, Math.max(0, (0.95 - py) / 2.0));
       randoms[i] = Math.random();
@@ -194,127 +196,99 @@ export default function HeroHead({ source = 'procedural', glbPath = '/models/bus
   const isWide = size.width >= 900;
   const robotScale = isWide ? 1.05 : 0.9;
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
-    const rawProg = reduced ? 0 : heroProgressRef.current;
-    // Damped scroll interpolation agar gerakan masuk kepala robot terasa silky-smooth
-    smoothProg.current += (rawProg - smoothProg.current) * 0.14;
-    const prog = smoothProg.current;
+    const dt = Math.min(delta, 0.05);
+    const k = 1 - Math.exp(-dt * 9); // damping independen framerate
+    const prog = reduced ? 0 : heroProgressRef.current;
 
-    // Semakin dalam scroll, scanner reveal membuka struktur internal kepala robot
-    const scrollScannerBoost = Math.min(1, prog * 1.4);
     const targetX = scannerRef.current.active ? scannerRef.current.x * 0.55 : Math.sin(t * 0.55) * 0.22;
     const targetY = scannerRef.current.active ? 0.36 + scannerRef.current.y * 0.45 : 0.38 + Math.cos(t * 0.7) * 0.13;
     lerpedCursor.current.x += (targetX - lerpedCursor.current.x) * 0.1;
     lerpedCursor.current.y += (targetY - lerpedCursor.current.y) * 0.1;
 
-    const baseReveal = scannerRef.current.active ? 1.0 : 0.66 + 0.16 * Math.sin(t * 1.1);
-    const targetReveal = Math.max(baseReveal, scrollScannerBoost);
-    lerpedReveal.current += (targetReveal - lerpedReveal.current) * 0.1;
+    const targetReveal = scannerRef.current.active ? 1.0 : 0.66 + 0.16 * Math.sin(t * 1.1);
+    lerpedReveal.current += (targetReveal - lerpedReveal.current) * 0.08;
 
     skullMaterial.uniforms.uTime.value = t;
     skullMaterial.uniforms.uCursor.value.copy(lerpedCursor.current);
-    skullMaterial.uniforms.uCursorR.value = 0.36 + prog * 0.45;
     skullMaterial.uniforms.uCursorP.value = lerpedReveal.current;
     skullMaterial.uniforms.uProgress.value = prog;
 
     particleMaterial.uniforms.uTime.value = t;
     particleMaterial.uniforms.uProgress.value = prog;
 
-    // Robot bust centering & damping head rotation to 0 as camera enters visor
-    const entryLock = Math.min(1, prog * 1.6);
+    // Bust: makin scroll, makin diam & menghadap kamera (fokus ke dalam)
     if (groupRef.current) {
+      const calm = 1 - prog;
       groupRef.current.position.x = 0;
-      groupRef.current.position.y = -0.22 * (1 - entryLock) + Math.sin(t * 1.2) * 0.022 * (1 - entryLock);
-      const targetRotY = (scannerRef.current.active ? scannerRef.current.x : Math.sin(t * 0.4) * 0.22) * 0.24 * (1 - entryLock);
-      const targetRotX = (scannerRef.current.active ? -scannerRef.current.y : Math.cos(t * 0.35) * 0.09) * 0.12 * (1 - entryLock);
-      groupRef.current.rotation.y += (targetRotY - groupRef.current.rotation.y) * 0.09;
-      groupRef.current.rotation.x += (targetRotX - groupRef.current.rotation.x) * 0.09;
+      groupRef.current.position.y = -0.22 + Math.sin(t * 1.2) * 0.022 * calm;
+      const targetRotY = (scannerRef.current.active ? scannerRef.current.x : Math.sin(t * 0.4) * 0.22) * 0.24 * calm;
+      const targetRotX = (scannerRef.current.active ? -scannerRef.current.y : Math.cos(t * 0.35) * 0.09) * 0.12 * calm;
+      groupRef.current.rotation.y += (targetRotY - groupRef.current.rotation.y) * 0.07;
+      groupRef.current.rotation.x += (targetRotX - groupRef.current.rotation.x) * 0.07;
     }
 
-    // SEAMLESS VISOR DIVE CAMERA:
-    // Mulai di [0, 0.08, 3.85] (fov 40) -> meluncur lurus menembus visor menuju [0, 0.38, 0.20] (fov 66)
-    // Arah pandang (lookAt) berakhir sejajar horisontal di [0, 0.38, -4.0] agar 100% menyatu dengan Flythrough!
-    const povEase = prog * prog * (3 - 2 * prog);
-    const targetCamZ = 3.85 - povEase * 3.65; // 3.85 -> 0.20
-    const targetCamY = 0.08 + povEase * 0.30; // 0.08 -> 0.38
-    camera.position.x += (0 - camera.position.x) * 0.16;
-    camera.position.z += (targetCamZ - camera.position.z) * 0.16;
-    camera.position.y += (targetCamY - camera.position.y) * 0.16;
-
-    lookTarget.set(0, 0.14 + povEase * 0.24, -4.0);
-    camera.lookAt(lookTarget);
+    // ===== Scroll-to-POV: kamera MASUK ke dalam kranium, tepat di neural core =====
+    const povEase = easeInOutCubic(prog);
+    const targetCamZ = 3.85 - povEase * 3.8; // berakhir z = 0.05 (di dalam kepala)
+    const targetCamY = 0.08 + povEase * 0.38; // berakhir y = 0.46 (tinggi neural core)
+    camera.position.z += (targetCamZ - camera.position.z) * k;
+    camera.position.y += (targetCamY - camera.position.y) * k;
+    camera.lookAt(0, 0.46 * povEase, 0);
+    // roll singkat di tengah perjalanan (kembali 0 di akhir -> nyambung ke flythrough)
+    camera.rotateZ(Math.sin(prog * Math.PI) * 0.1);
 
     const persp = camera as PerspectiveCamera;
     if (persp.isPerspectiveCamera) {
-      const targetFov = 40 + povEase * 26; // 40 -> 66 (cocok dengan Flythrough fov=66)
-      if (Math.abs(persp.fov - targetFov) > 0.02) {
-        persp.fov += (targetFov - persp.fov) * 0.16;
+      const targetFov = 40 + povEase * 24; // 40 -> 64 (sama dengan fov awal flythrough)
+      if (Math.abs(persp.fov - targetFov) > 0.05) {
+        persp.fov += (targetFov - persp.fov) * k;
         persp.updateProjectionMatrix();
       }
     }
 
-    // Gyroscopic halo rings melebar menjadi gerbang portal saat dilewati kamera
-    const ringFade = Math.max(0, 1 - prog * 1.45);
+    // Counter-rotating gyroscopic halo rings (detach/expand first on scroll)
+    const ringFade = Math.max(0, 1 - prog * 1.8);
     if (outerRingRef.current) {
       outerRingRef.current.rotation.z = t * 0.38;
-      outerRingRef.current.rotation.x = Math.PI * 0.38 * (1 - povEase) + Math.sin(t * 0.5) * 0.06 * (1 - povEase);
-      outerRingRef.current.scale.setScalar(1 + povEase * 1.4);
+      outerRingRef.current.rotation.x = Math.PI * 0.38 + Math.sin(t * 0.5) * 0.08;
+      outerRingRef.current.scale.setScalar(1 + prog * 0.45);
       outerRingRef.current.visible = ringFade > 0.02;
     }
     if (innerRingRef.current) {
       innerRingRef.current.rotation.z = -t * 0.55;
-      innerRingRef.current.rotation.y = Math.cos(t * 0.4) * 0.25 * (1 - povEase);
-      innerRingRef.current.scale.setScalar(1 + povEase * 1.15);
+      innerRingRef.current.rotation.y = Math.cos(t * 0.4) * 0.25;
+      innerRingRef.current.scale.setScalar(1 + prog * 0.35);
       innerRingRef.current.visible = ringFade > 0.02;
     }
 
-    // Inner AI core crystal berputar lebih cepat saat memasuki jaringan saraf
+    // Spinning inner AI core crystal (makin cepat saat kamera mendekat)
     if (coreIcoRef.current) {
-      coreIcoRef.current.rotation.y = t * (0.7 + prog * 1.4);
-      coreIcoRef.current.rotation.x = t * (0.45 + prog * 0.9);
-      coreIcoRef.current.scale.setScalar(1 + povEase * 0.45);
+      const spin = 1 + prog * 3.5;
+      coreIcoRef.current.rotation.y = t * 0.7 * spin;
+      coreIcoRef.current.rotation.x = t * 0.45 * spin;
+      coreIcoRef.current.scale.setScalar(1 + povEase * 0.8);
     }
 
-    // Articulated side telemetry fins membuka sedikit saat mode dive aktif
+    // Articulated side telemetry fins
     const finOsc = Math.sin(t * 1.8) * 0.018;
-    const finSpread = povEase * 0.14;
-    if (leftFinRef.current) {
-      leftFinRef.current.position.y = 0.42 + finOsc;
-      leftFinRef.current.position.x = -0.47 - finSpread;
-    }
-    if (rightFinRef.current) {
-      rightFinRef.current.position.y = 0.42 - finOsc;
-      rightFinRef.current.position.x = 0.47 + finSpread;
-    }
+    if (leftFinRef.current) leftFinRef.current.position.y = 0.42 + finOsc;
+    if (rightFinRef.current) rightFinRef.current.position.y = 0.42 - finOsc;
 
-    // Optic visor membuka menjadi gerbang portal bercahaya sebelum dilewati kamera
+    // Optic visor subtle pulse
     if (visorGlowRef.current) {
-      const visorOpen = Math.min(1, Math.max(0, (prog - 0.25) / 0.45));
-      visorGlowRef.current.scale.x = 0.96 + Math.sin(t * 2.5) * 0.04 + visorOpen * 1.35;
-      visorGlowRef.current.scale.y = 1 + visorOpen * 4.5;
-      const mat = visorGlowRef.current.material as MeshBasicMaterial;
-      mat.opacity = prog < 0.72 ? 0.92 : Math.max(0, 1 - (prog - 0.72) / 0.16);
-      visorGlowRef.current.visible = mat.opacity > 0.01;
+      visorGlowRef.current.scale.x = 0.96 + Math.sin(t * 2.5) * 0.04;
+      visorGlowRef.current.visible = prog < 0.75;
     }
 
-    if (visorPortalFrameRef.current) {
-      const portalAppear = Math.sin(Math.min(1, Math.max(0, (prog - 0.35) / 0.55)) * Math.PI);
-      visorPortalFrameRef.current.scale.set(
-        1 + povEase * 1.8,
-        1 + povEase * 2.4,
-        1,
-      );
-      const mat = visorPortalFrameRef.current.material as MeshBasicMaterial;
-      mat.opacity = portalAppear * 0.75;
-      visorPortalFrameRef.current.visible = mat.opacity > 0.01;
-    }
-
+    // Data pulses di dalam kranium (makin cepat saat masuk)
     if (pulseRef.current && pulsePairs.length > 0) {
       const attr = pulseGeo.getAttribute('position') as BufferAttribute;
+      const speed = 0.58 + prog * 0.9;
       for (let i = 0; i < pulsePairs.length; i++) {
         const [a, b] = pulsePairs[i];
-        const f = (t * (0.58 + prog * 0.6) + i * 0.137) % 1;
+        const f = (t * speed + i * 0.137) % 1;
         attr.setXYZ(i, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
       }
       attr.needsUpdate = true;
@@ -332,30 +306,24 @@ export default function HeroHead({ source = 'procedural', glbPath = '/models/bus
         />
       )}
 
-      {/* Outer robotic titanium chassis */}
+      {/* Outer robotic titanium-cream chassis */}
       <mesh geometry={bustGeometry} material={skullMaterial} />
 
-      {/* Subtle wireframe telemetry mesh */}
+      {/* Subtle cream wireframe telemetry mesh */}
       <mesh geometry={bustGeometry} scale={1.003}>
-        <meshBasicMaterial color={palette.fg} wireframe transparent opacity={0.06} />
+        <meshBasicMaterial color={palette.fg} wireframe transparent opacity={0.055} />
       </mesh>
 
-      {/* Glowing optic visor strip inside visor bay */}
+      {/* Glowing cream optic visor strip inside visor bay */}
       <mesh ref={visorGlowRef} position={[0, 0.41, 0.34]}>
         <boxGeometry args={[0.36, 0.032, 0.025]} />
-        <meshBasicMaterial color={palette.accent} transparent opacity={0.92} />
-      </mesh>
-
-      {/* Expanding portal aperture ring around visor during head entry */}
-      <mesh ref={visorPortalFrameRef} position={[0, 0.38, 0.28]}>
-        <ringGeometry args={[0.22, 0.245, 48]} />
-        <meshBasicMaterial color={palette.accent} transparent opacity={0} />
+        <meshBasicMaterial color={palette.fg} transparent opacity={0.92} />
       </mesh>
 
       {/* Chest reactor core glow */}
-      <mesh position={[0, -0.60, 0.24]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh position={[0, -0.6, 0.24]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.075, 0.075, 0.02, 24]} />
-        <meshBasicMaterial color={palette.accent} transparent opacity={0.85} />
+        <meshBasicMaterial color={palette.fg} transparent opacity={0.85} />
       </mesh>
 
       {/* Articulated side sensor fins / antennae */}
@@ -369,29 +337,29 @@ export default function HeroHead({ source = 'procedural', glbPath = '/models/bus
       </mesh>
 
       {/* Counter-rotating gyroscopic halo rings */}
-      <mesh ref={outerRingRef} position={[0, 0.38, -0.02]}>
+      <mesh ref={outerRingRef} position={[0, 0.34, -0.02]}>
         <torusGeometry args={[0.72, 0.008, 12, 72]} />
         <meshBasicMaterial color={palette.fg} transparent opacity={0.42} />
       </mesh>
-      <mesh ref={innerRingRef} position={[0, 0.38, -0.02]} rotation={[Math.PI * 0.25, 0.4, 0]}>
-        <torusGeometry args={[0.60, 0.006, 10, 64]} />
-        <meshBasicMaterial color={palette.accent} transparent opacity={0.35} />
+      <mesh ref={innerRingRef} position={[0, 0.34, -0.02]} rotation={[Math.PI * 0.25, 0.4, 0]}>
+        <torusGeometry args={[0.6, 0.006, 10, 64]} />
+        <meshBasicMaterial color={palette.fg} transparent opacity={0.28} />
       </mesh>
 
-      {/* Inner neural processor core (menyambut kamera saat menembus visor) */}
+      {/* Inner neural processor core */}
       <group>
-        <mesh ref={coreIcoRef} position={[0, 0.38, -0.18]}>
-          <icosahedronGeometry args={[0.15, 1]} />
-          <meshBasicMaterial color={palette.accent} wireframe transparent opacity={0.65} />
+        <mesh ref={coreIcoRef} position={[0, 0.48, 0.0]}>
+          <icosahedronGeometry args={[0.14, 1]} />
+          <meshBasicMaterial color={palette.fg} wireframe transparent opacity={0.45} />
         </mesh>
         <points geometry={nodeGeo}>
-          <pointsMaterial color={palette.fg} size={0.052} sizeAttenuation transparent opacity={0.95} />
+          <pointsMaterial color={palette.fg} size={0.048} sizeAttenuation transparent opacity={0.95} />
         </points>
         <lineSegments geometry={edgeGeo}>
-          <lineBasicMaterial color={palette.fg} transparent opacity={0.45} />
+          <lineBasicMaterial color={palette.fg} transparent opacity={0.4} />
         </lineSegments>
         <points ref={pulseRef} geometry={pulseGeo}>
-          <pointsMaterial color={palette.accent} size={0.04} sizeAttenuation transparent opacity={0.98} />
+          <pointsMaterial color={palette.fg} size={0.034} sizeAttenuation transparent opacity={0.95} />
         </points>
       </group>
 

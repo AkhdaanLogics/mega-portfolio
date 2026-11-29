@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -28,22 +28,14 @@ function HeroFallback() {
 
 export default function Hero() {
   const sectionRef = useRef<HTMLElement>(null);
-  const stickyRef = useRef<HTMLDivElement>(null);
   const backdropNameRef = useRef<HTMLDivElement>(null);
-  const canvasWrapRef = useRef<HTMLDivElement>(null);
-  const portalFlashRef = useRef<HTMLDivElement>(null);
-  const hudCueRef = useRef<HTMLDivElement>(null);
+  const hintRef = useRef<HTMLDivElement>(null);
+  const { scannerRef, heroProgressRef, webglSupported, reduced, quality, palette } = useScene();
 
-  const {
-    scannerRef,
-    heroProgressRef,
-    portalBlendRef,
-    webglSupported,
-    reduced,
-    quality,
-    palette,
-  } = useScene();
+  // Canvas hanya render selama hero masih relevan (hemat GPU saat sudah masuk flythrough)
+  const [active, setActive] = useState(true);
 
+  // Scroll progress -> disintegrasi bust + zoom masuk kepala + parallax nama
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || reduced) return;
@@ -56,46 +48,34 @@ export default function Hero() {
       onUpdate: (self) => {
         const p = self.progress;
         heroProgressRef.current = p;
-
-        // 1. Giant name parallax scale & fade out sebelum masuk kepala robot
         if (backdropNameRef.current) {
-          const nameOpacity = Math.max(0, 1 - p * 2.4);
-          backdropNameRef.current.style.opacity = String(nameOpacity);
-          backdropNameRef.current.style.transform = `scale(${1 + p * 0.24}) translateY(${-p * 30}px)`;
+          // Nama membesar & memudar seperti kamera "menembus" ke depan
+          backdropNameRef.current.style.opacity = String(Math.max(0, 1 - p * 2.4));
+          backdropNameRef.current.style.transform = `translateY(${p * -60}px) scale(${1 + p * 0.22})`;
         }
-
-        // 2. Scroll cue fade out cepat saat user mulai scroll
-        if (hudCueRef.current) {
-          hudCueRef.current.style.opacity = String(Math.max(0, 1 - p * 5));
-          hudCueRef.current.style.transform = `translate(-50%, ${p * 24}px)`;
-        }
-
-        // 3. Visor portal flash memuncak saat kamera menembus visor (p ~ 0.55 - 0.92)
-        const flashPhase = Math.max(0, Math.min(1, (p - 0.55) / 0.45));
-        const flashBell = Math.sin(flashPhase * Math.PI);
-        if (portalFlashRef.current) {
-          portalFlashRef.current.style.opacity = String(flashBell * 0.85);
-          portalFlashRef.current.style.transform = `scale(${0.8 + flashPhase * 1.1})`;
-        }
-
-        // 4. Seamless handoff ke Flythrough Canvas yang sudah terparkir tepat di belakang (-100vh)
-        const handoff = Math.max(0, Math.min(1, (p - 0.72) / 0.28));
-        portalBlendRef.current = handoff;
-
-        if (canvasWrapRef.current) {
-          canvasWrapRef.current.style.opacity = String(1 - handoff);
-          canvasWrapRef.current.style.transform = `scale(${1 + handoff * 0.08})`;
-        }
-
-        if (stickyRef.current) {
-          stickyRef.current.style.backgroundColor = handoff > 0.01 ? 'transparent' : 'var(--bg)';
-          stickyRef.current.style.pointerEvents = handoff > 0.85 ? 'none' : 'auto';
+        if (hintRef.current) {
+          hintRef.current.style.opacity = String(Math.max(0, 1 - p * 5));
         }
       },
     });
 
     return () => st.kill();
-  }, [heroProgressRef, portalBlendRef, reduced]);
+  }, [heroProgressRef, reduced]);
+
+  // Matikan frameloop saat scroll sudah melewati hero (progress = 1)
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || reduced || !webglSupported) return;
+
+    const st = ScrollTrigger.create({
+      trigger: el,
+      start: 'top bottom',
+      end: 'bottom bottom',
+      onToggle: (self) => setActive(self.isActive),
+    });
+
+    return () => st.kill();
+  }, [reduced, webglSupported]);
 
   const updatePointer = (clientX: number, clientY: number) => {
     const el = sectionRef.current;
@@ -130,17 +110,18 @@ export default function Hero() {
         scannerRef.current.active = false;
       }}
     >
-      <div ref={stickyRef} className="hero__sticky">
-        {/* Layer 1: Giant Name positioned ABOVE & BEHIND the centered 3D robot head */}
+      <div className="hero__sticky">
+        {/* Layer 1: Giant Name di ATAS & BELAKANG kepala robot */}
         <div ref={backdropNameRef} className="hero__backdrop-name">
           <SplitHalvesHeading lines={nameParts} className="hero__giant-name" />
         </div>
 
-        {/* Layer 2: Centered 3D Robot AI Bust */}
-        <div ref={canvasWrapRef} className="hero__canvas-wrap">
+        {/* Layer 2: Robot AI bust 3D (canvas transparan) */}
+        <div className="hero__canvas-wrap">
           {webglSupported && !reduced ? (
             <SceneErrorBoundary fallback={<HeroFallback />}>
               <Canvas
+                frameloop={active ? 'always' : 'never'}
                 dpr={quality === 'high' ? [1, 2] : [1, 1.5]}
                 camera={{ position: [0, 0.08, 3.85], fov: 40 }}
                 gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
@@ -159,13 +140,13 @@ export default function Hero() {
           )}
         </div>
 
-        {/* Layer 3: Optic Visor Portal Glow saat masuk kepala robot */}
-        <div ref={portalFlashRef} className="hero__portal-flash" aria-hidden="true" />
-
-        {/* Layer 4: Minimal Scroll Cue */}
-        <div ref={hudCueRef} className="hero__hud-cue" aria-hidden="true">
-          <span>Scroll to Enter Neural Core</span>
-          <div className="hero__hud-cue-line" />
+        {/* Layer 3: hint scroll */}
+        <div className="hero__overlay" aria-hidden="true">
+          <div ref={hintRef} className="hero__scroll-hint">
+            <span className="hero__scroll-line" />
+            <span>Scroll to enter the machine</span>
+            <span className="hero__scroll-line" />
+          </div>
         </div>
       </div>
     </section>

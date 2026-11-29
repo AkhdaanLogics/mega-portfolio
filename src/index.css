@@ -639,12 +639,6 @@ body {
 /* ============================================================
    FLYTHROUGH & HUD — MODERN
    ============================================================ */
-.flythrough {
-  position: relative;
-  height: 420vh;
-  background: var(--bg);
-}
-
 .flythrough__sticky {
   position: sticky;
   top: 0;
@@ -835,148 +829,76 @@ body {
 }
 
 /* ============================================================
-   SEAMLESS HERO → FLYTHROUGH PORTAL TRANSITION
+   CLAUDE VERSION: SEAMLESS HERO → FLYTHROUGH PORTAL TRANSITION
    ============================================================ */
 
-/* Hero: scroll lebih panjang untuk perjalanan masuk kepala */
+/* Hero: 260vh untuk perjalanan masuk kepala robot */
 .hero {
-  height: 195vh;
-  min-height: 195vh;
-  background: transparent;
+  height: 260vh;
+  min-height: 260vh;
 }
 
-.hero__sticky {
-  background: var(--bg);
-  transition: background-color 200ms linear;
-}
-
-/* Giant name parallax */
-.hero__backdrop-name {
-  will-change: transform, opacity;
-}
-
-/* Portal flash overlay - memuncak saat kamera menembus visor */
-.hero__portal-flash {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(
-    ellipse 52% 24% at 50% 47%,
-    var(--accent-glow) 0%,
-    var(--accent-dim) 42%,
-    transparent 76%
-  );
-  mix-blend-mode: screen;
-  will-change: opacity, transform;
-}
-
-/* Minimal scroll cue */
-.hero__hud-cue {
-  position: absolute;
-  bottom: 2rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 5;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
+.hero__overlay {
+  justify-content: flex-end;
   align-items: center;
-  gap: 0.55rem;
-  font-size: 0.65rem;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--fg-muted);
-  will-change: opacity, transform;
-}
-
-.hero__hud-cue-line {
-  width: 1px;
-  height: 36px;
-  background: linear-gradient(to bottom, var(--accent), transparent);
-  animation: pulse-line 1.8s var(--ease-expo) infinite;
-}
-
-@keyframes pulse-line {
-  0% {
-    transform: scaleY(0.2);
-    transform-origin: top;
-    opacity: 0.3;
-  }
-  50% {
-    transform: scaleY(1);
-    transform-origin: top;
-    opacity: 1;
-  }
-  100% {
-    transform: scaleY(0.2);
-    transform-origin: bottom;
-    opacity: 0.2;
-  }
+  padding-bottom: 2.5rem;
 }
 
 /* Flythrough: overlap -100vh agar pin mulai tepat saat hero selesai */
 .flythrough {
   margin-top: -100vh;
-  height: 460vh;
-  background: var(--bg);
+  height: 520vh; /* sinkron dengan SECTION_VH di Flythrough.tsx */
+  background: transparent;
   z-index: 2;
 }
 
-.flythrough__hud {
-  transition: opacity 350ms var(--ease-expo), transform 350ms var(--ease-expo);
-}
-
-.flythrough__hud--hidden {
+/* PortalBridge: cahaya core hero -> layers */
+.portal-bridge {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  visibility: hidden;
   opacity: 0;
-  transform: translateY(10px);
+  transform-origin: 50% 46%;
+  will-change: opacity, transform;
+  background: radial-gradient(
+    circle at 50% 46%,
+    color-mix(in srgb, var(--fg) 92%, transparent) 0%,
+    color-mix(in srgb, var(--fg) 38%, var(--bg)) 14%,
+    var(--bg) 52%
+  );
 }
 
-.hud-badge {
-  border: 1px solid var(--card-border);
-  background: var(--nav-bg);
-  backdrop-filter: blur(12px);
-  padding: 0.75rem 1rem;
-  font-size: 0.7rem;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--fg);
-  border-radius: 4px;
+/* HUD rail (indikator layer aktif) */
+.hud-rail {
+  position: absolute;
+  right: 1.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
 }
 
-.hud-badge__sub {
-  color: var(--accent);
-  margin-top: 0.25rem;
-  font-weight: 600;
+.hud-rail__dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--fg-subtle);
+  background: transparent;
+  transition: background-color 250ms ease, border-color 250ms ease, transform 300ms var(--ease-spring);
 }
 
-.flythrough__layer-track {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.85rem;
-  border: 1px solid var(--card-border);
-  background: var(--nav-bg);
-  backdrop-filter: blur(14px);
-  border-radius: 9999px;
-}
-
-.flythrough__layer-pill {
-  font-size: 0.62rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  padding: 0.28rem 0.65rem;
-  border-radius: 9999px;
-  color: var(--fg-subtle);
-  border: 1px solid transparent;
-  transition: all 280ms var(--ease-expo);
-}
-
-.flythrough__layer-pill--active {
-  color: var(--accent);
+.hud-rail__dot--active {
+  background: var(--accent);
   border-color: var(--accent);
-  background: var(--accent-dim);
+  transform: scale(1.5);
+}
+
+@media (max-width: 640px) {
+  .hud-rail {
+    display: none;
+  }
 }
 
 /* Card active state */
@@ -1033,11 +955,7 @@ body {
     height: auto;
     min-height: 75vh;
   }
-  .hero__portal-flash {
+  .portal-bridge {
     display: none;
-  }
-  .flythrough__hud {
-    opacity: 1 !important;
-    transform: none !important;
   }
 }

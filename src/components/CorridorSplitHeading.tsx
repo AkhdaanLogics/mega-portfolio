@@ -1,6 +1,7 @@
 /* =====================================================================
    FILE: src/components/CorridorSplitHeading.tsx
    Hero giant name — splits into corridor on scroll (CSS 3D transforms)
+   Top word (MUHAMMAD) goes up/back, bottom word (AKHDAAN) goes down/back
    Driven by heroProgressRef (0 → 1) from useScene
    ===================================================================== */
 
@@ -10,15 +11,15 @@ import { useScene } from '@/hooks/useScene';
 const easeInOutCubic = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
 interface CorridorSplitHeadingProps {
-  leftText: string;
-  rightText: string;
+  topText: string;
+  bottomText: string;
   className?: string;
 }
 
-export default function CorridorSplitHeading({ leftText, rightText, className }: CorridorSplitHeadingProps) {
+export default function CorridorSplitHeading({ topText, bottomText, className }: CorridorSplitHeadingProps) {
   const { heroProgressRef, reduced } = useScene();
-  const leftRef = useRef<HTMLSpanElement>(null);
-  const rightRef = useRef<HTMLSpanElement>(null);
+  const topRef = useRef<HTMLSpanElement>(null);
+  const bottomRef = useRef<HTMLSpanElement>(null);
   const rafRef = useRef<number>(0);
   const [progress, setProgress] = useState(0);
 
@@ -45,44 +46,44 @@ export default function CorridorSplitHeading({ leftText, rightText, className }:
   // Compute transforms based on eased progress
   const p = easeInOutCubic(progress);
 
-  // Left word (MUHAMMAD) - moves left, back, rotates
-  const leftX = -55 * p; // vw
-  const leftZ = -800 * p; // px
-  const leftScale = 1 - 0.5 * p;
-  const leftRotY = 35 * p; // deg
-  const leftOpacity = 1 - 0.8 * p;
+  // Top word (MUHAMMAD) - moves up, back, rotates
+  const topY = -35 * p; // vh
+  const topZ = -800 * p; // px
+  const topScale = 1 - 0.5 * p;
+  const topRotX = 25 * p; // deg (rotate around X axis - tilts forward)
+  const topOpacity = 1 - 0.8 * p;
 
-  // Right word (AKHDAAN) - moves right, back, rotates
-  const rightX = 55 * p;
-  const rightZ = -800 * p;
-  const rightScale = 1 - 0.5 * p;
-  const rightRotY = -35 * p;
-  const rightOpacity = 1 - 0.8 * p;
+  // Bottom word (AKHDAAN) - moves down, back, rotates
+  const bottomY = 35 * p; // vh
+  const bottomZ = -800 * p; // px
+  const bottomScale = 1 - 0.5 * p;
+  const bottomRotX = -25 * p; // deg
+  const bottomOpacity = 1 - 0.8 * p;
 
-  const leftTransform = `translateX(${leftX}vw) translateZ(${leftZ}px) scale(${leftScale}) rotateY(${leftRotY}deg)`;
-  const rightTransform = `translateX(${rightX}vw) translateZ(${rightZ}px) scale(${rightScale}) rotateY(${rightRotY}deg)`;
+  const topTransform = `translateY(${topY}vh) translateZ(${topZ}px) scale(${topScale}) rotateX(${topRotX}deg)`;
+  const bottomTransform = `translateY(${bottomY}vh) translateZ(${bottomZ}px) scale(${bottomScale}) rotateX(${bottomRotX}deg)`;
 
   return (
     <div className={`hero__corridor-text ${className || ''}`} aria-hidden="true">
       <span
-        ref={leftRef}
-        className="hero__split-word hero__split-word--left"
+        ref={topRef}
+        className="hero__split-word hero__split-word--top"
         style={{
-          transform: leftTransform,
-          opacity: leftOpacity,
+          transform: topTransform,
+          opacity: topOpacity,
         }}
       >
-        {leftText}
+        {topText}
       </span>
       <span
-        ref={rightRef}
-        className="hero__split-word hero__split-word--right"
+        ref={bottomRef}
+        className="hero__split-word hero__split-word--bottom"
         style={{
-          transform: rightTransform,
-          opacity: rightOpacity,
+          transform: bottomTransform,
+          opacity: bottomOpacity,
         }}
       >
-        {rightText}
+        {bottomText}
       </span>
     </div>
   );
